@@ -64,7 +64,7 @@ const buildAnomalyFilters = (query) => {
 
   // ---- Status filter ----
   if (String(isUnique).toLowerCase() === "true") {
-    whereClause.status = { [Op.in]: ["Anomaly", "Created", "Ignored", "Deleted"] };
+    whereClause.status = { [Op.in]: ["Anomaly", "Created", "Ignored", "Deleted","Completed"] };
   } else {
     whereClause.status = { [Op.in]: ["Anomaly", "Created"] };
   }
@@ -324,7 +324,16 @@ export const getAnomalyMapData = async (req, res) => {
 
     const anomalies = await Anomaly.findAll({
       where: anomalyWhere,
-      attributes: ["anomaly_id", "latitude", "longitude", "asset_id", "frame_master"],
+      attributes: [
+        "anomaly_id",
+        "latitude",
+        "longitude",
+        "asset_id",
+        "frame_master",
+        "lhs_rhs",
+        "site_id",
+        "status"
+      ],
       raw: true,
     });
 
@@ -347,14 +356,21 @@ export const getAnomalyMapData = async (req, res) => {
 
     const response = {
       responseData: {
-        anomalies: anomalies.map((a) => ({
-          anomaly_id: a.anomaly_id,
-          latitude: a.latitude,
-          longitude: a.longitude,
-          asset_id: a.asset_id,
-          asset_name: assetMap[a.asset_id] || "Unknown",
-          type: a.frame_master && a.frame_master !== "" ? "Point" : "Linear",
-        })),
+        anomalies: anomalies.map((a) => {
+          let lhsRhs = a.lhs_rhs;
+          if (a.site_id === 38) lhsRhs = "LHS";
+          else if (a.site_id === 39) lhsRhs = "RHS";
+
+          return {
+            anomaly_id: a.anomaly_id,
+            latitude: a.latitude,
+            longitude: a.longitude,
+            asset_id: a.asset_id,
+            asset_name: assetMap[a.asset_id] || "Unknown",
+            lhs_rhs: lhsRhs,
+            status: a.status || "Unknown"
+          };
+        }),
         totals: {
           total: totalCount,
           point: pointCount,
