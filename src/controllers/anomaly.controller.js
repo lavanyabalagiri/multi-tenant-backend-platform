@@ -63,7 +63,7 @@ const buildAnomalyFilters = (query) => {
   let whereClause = {};
 
   // ---- Status filter ----
-  if (String(isUnique).toLowerCase() === "true") {
+  if (String(isUnique).toLowerCase() === "false") {
     whereClause.status = { [Op.in]: ["Anomaly", "Created", "Ignored", "Deleted","Completed"] };
   } else {
     whereClause.status = { [Op.in]: ["Anomaly", "Created"] };
@@ -87,7 +87,7 @@ const buildAnomalyFilters = (query) => {
   // ---- min/max chainage ----
   if (minChainageValue && maxChainageValue) {
     whereClause[Op.and] = [
-      where(cast(col("Chainage"), "FLOAT"), {
+      where(cast(col("chainage"), "FLOAT"), {
         [Op.between]: [Number(minChainageValue), Number(maxChainageValue)],
       }),
     ];
@@ -97,7 +97,7 @@ const buildAnomalyFilters = (query) => {
   if (chainageRange) {
     const ranges = JSON.parse(chainageRange); // e.g. [[0,100],[200,300]]
     whereClause[Op.or] = ranges.map(([min, max]) =>
-      where(cast(col("Chainage"), "FLOAT"), { [Op.between]: [min, max] })
+      where(cast(col("chainage"), "FLOAT"), { [Op.between]: [min, max] })
     );
   }
 
@@ -353,7 +353,7 @@ export const getAnomalyMapData = async (req, res) => {
     const totalCount = anomalies.length;
     const pointCount = anomalies.filter(a => a.frame_master && a.frame_master !== "").length;
     const linearCount = totalCount - pointCount;
-
+    const completedCount = anomalies.filter(a => a.status && a.status.toLowerCase() === "completed").length;
     const response = {
       responseData: {
         anomalies: anomalies.map((a) => {
@@ -362,19 +362,22 @@ export const getAnomalyMapData = async (req, res) => {
           else if (a.site_id === 39) lhsRhs = "RHS";
 
           return {
-            anomaly_id: a.anomaly_id,
+            row_id: a.anomaly_id,
             latitude: a.latitude,
             longitude: a.longitude,
             asset_id: a.asset_id,
             asset_name: assetMap[a.asset_id] || "Unknown",
             lhs_rhs: lhsRhs,
-            status: a.status || "Unknown"
+            status: a.status || "Unknown",
+            test_image_path: a.test_image_path || "",
+            chainage: a.chainage || ""
           };
         }),
         totals: {
           total: totalCount,
           point: pointCount,
           linear: linearCount,
+          completed: completedCount
         },
       },
       responseStatus: {

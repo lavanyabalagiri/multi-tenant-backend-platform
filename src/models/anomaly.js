@@ -18,7 +18,7 @@ export default  (sequelize) => {
       site_id: {
         type: DataTypes.INTEGER,
       },
-      Chainage: {
+      chainage: {
         type: DataTypes.FLOAT,
       },
       latitude: {
