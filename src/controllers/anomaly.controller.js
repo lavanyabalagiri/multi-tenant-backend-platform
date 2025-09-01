@@ -332,7 +332,11 @@ export const getAnomalyMapData = async (req, res) => {
         "frame_master",
         "lhs_rhs",
         "site_id",
-        "status"
+        "status",
+        "chainage",
+        "frame_test",
+        "remark",
+        "lhs_rhs"
       ],
       raw: true,
     });
@@ -360,7 +364,8 @@ export const getAnomalyMapData = async (req, res) => {
           let lhsRhs = a.lhs_rhs;
           if (a.site_id === 38) lhsRhs = "LHS";
           else if (a.site_id === 39) lhsRhs = "RHS";
-
+          const direction = a.lhs_rhs === 1 ? "shoulder" : "median"
+          
           return {
             row_id: a.anomaly_id,
             latitude: a.latitude,
@@ -369,8 +374,10 @@ export const getAnomalyMapData = async (req, res) => {
             asset_name: assetMap[a.asset_id] || "Unknown",
             lhs_rhs: lhsRhs,
             status: a.status || "Unknown",
-            test_image_path: a.test_image_path || "",
-            chainage: a.chainage || ""
+            test_image_path: a.frame_test || "",
+            chainage: a.chainage || "",
+            issue: a.remark || "",
+            direction
           };
         }),
         totals: {
