@@ -1,12 +1,13 @@
 import express from 'express';
-// import auditRoutes from './routes/audit.route.js';
+import cors from 'cors';
 import anomalyRoute from './routes/anomaly.route.js';
-
 
 const app = express();
 
+// Allow all origins
+app.use(cors());
+
 app.use(express.json());
-// app.use('/audits', auditRoutes);
-app.use('/anomaly', anomalyRoute)
+app.use('/anomaly', anomalyRoute);
 
 export default app;
