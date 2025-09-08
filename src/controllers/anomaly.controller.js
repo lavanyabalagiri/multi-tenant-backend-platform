@@ -282,7 +282,7 @@ export const getAnomalyDetails = async (req, res) => {
         "type_class",
         "master_id",
         "equipment_id",
-        "completed_image_name"
+        "complete_image_name"
       ],
       raw: true,
     });
