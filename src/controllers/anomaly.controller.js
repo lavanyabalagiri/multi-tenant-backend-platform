@@ -44,8 +44,8 @@ import { fn, col, Op, where, cast } from "sequelize";
 // ---------------- Helper: Common filter builder ----------------
 const buildAnomalyFilters = (query) => {
   const {
-    site_ids,
-    asset_ids,
+    site_id,
+    asset_id,
     minChainageValue,
     maxChainageValue,
     periodFrom,
@@ -56,7 +56,7 @@ const buildAnomalyFilters = (query) => {
     issueType,
     isDayNight,
     row_id,
-    category_ids,
+    category_id,
     serviceLane,
   } = query;
 
@@ -70,18 +70,18 @@ const buildAnomalyFilters = (query) => {
   }
 
   // ---- site_ids ----
-  if (site_ids) {
-    whereClause.site_id = { [Op.in]: site_ids.split(",").map(Number) };
+  if (site_id) {
+    whereClause.site_id = { [Op.in]: site_id.split(",").map(Number) };
   }
 
   // ---- asset_ids ----
-  if (asset_ids) {
-    whereClause.asset_id = { [Op.in]: asset_ids.split(",").map(Number) };
+  if (asset_id) {
+    whereClause.asset_id = { [Op.in]: asset_id.split(",").map(Number) };
   }
 
   // ---- category_ids ----
-  if (category_ids) {
-    whereClause.category_id = { [Op.in]: category_ids.split(",").map(Number) };
+  if (category_id) {
+    whereClause.category_id = { [Op.in]: category_id.split(",").map(Number) };
   }
 
   // ---- min/max chainage ----
@@ -279,7 +279,10 @@ export const getAnomalyDetails = async (req, res) => {
         "longitude",
         "comment",
         "video_url",
-        "type_class"
+        "type_class",
+        "master_id",
+        "equipment_id",
+        "completed_image_name"
       ],
       raw: true,
     });
