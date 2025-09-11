@@ -9,6 +9,6 @@ app.use(cors());
 
 app.use(express.json());
 app.use('/anomaly', anomalyRoute);
-app.use('/master',masterRoute);
+// app.use('/master',masterRoute);
 
 export default app;
