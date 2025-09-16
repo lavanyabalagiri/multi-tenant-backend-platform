@@ -256,7 +256,6 @@ export const getAnomalyDetails = async (req, res) => {
   try {
     const anomalyWhere = buildAnomalyFilters(req.query);
 
-    // ---- Step 1: Fetch anomalies only ----
     const anomalyResults = await Anomaly.findAll({
       where: anomalyWhere,
       attributes: [
@@ -282,22 +281,41 @@ export const getAnomalyDetails = async (req, res) => {
         "type_class",
         "master_id",
         "equipment_id",
-        "complete_image_name"
+        "complete_image_name",
       ],
       raw: true,
     });
     const totalRecords = anomalyResults.length;
     const withFrameMaster = anomalyResults.filter(a => a.frame_master).length;
     const withoutFrameMaster = totalRecords - withFrameMaster;
-    // ---- Step 2: Format response ----
+
+    const assetIds = [...new Set(anomalyResults.map(a => a.asset_id))];
+    const assetMap = {};
+    if (assetIds.length) {
+      const assets = await Asset.findAll({
+        where: { asset_id: assetIds },
+        attributes: ["asset_id", "asset_name"],
+        raw: true,
+      });
+      assets.forEach(a => {
+        assetMap[a.asset_id] = a.asset_name;
+      });
+    }
+
+    const enrichedResults = anomalyResults.map(a => ({
+      ...a,
+      asset_name: assetMap[a.asset_id] || "Unknown",
+      direction: a.lhs_rhs === 1 ? "Shoulder" : a.lhs_rhs === 2 ? "Median" : "Unknown",
+    }));
+
+
     const response = {
       responseData: [
         {
-          records: anomalyResults,
+          records: enrichedResults,
           total_records: totalRecords,
           with_frame_master: withFrameMaster,
           without_frame_master: withoutFrameMaster,
-
         },
       ],
       responseStatus: {
