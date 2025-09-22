@@ -1,45 +1,6 @@
-// // controllers/anomaly.controller.js
-// import { anomaly, asset, assetType } from "../models/index.js";
-
-// export const getAnomaly = async (req, res) => {
-//   try {
-//     const anomalies = await anomaly.findAll({
-//       raw: true, 
-//     });
-
-//     const assets = await asset.findAll({
-//       include: [{ model: assetType }],
-//       raw: true,
-//       nest: true,
-//     });
-
-//     const assetMap = {};
-//     assets.forEach((a) => {
-//       assetMap[a.asset_id] = a.AssetType.asset_type_name;
-//     });
-
-//     const grouped = {};
-//     anomalies.forEach((anomaly) => {
-//       const assetTypeName = assetMap[anomaly.asset_id] || "Unknown";
-//       if (!grouped[assetTypeName]) {
-//         grouped[assetTypeName] = [];
-//       }
-//       grouped[assetTypeName].push(anomaly);
-//     });
-
-//     res.json({
-//       success: true,
-//       data: grouped,
-//     });
-//   } catch (err) {
-//     console.error(err);
-//     res.status(500).json({ success: false, error: err.message });
-//   }
-// };
-
-
 import { Anomaly, Asset, AssetType, MasterAsset } from "../models/index.js";
 import { fn, col, Op, where, cast } from "sequelize";
+import { getCache, setCache } from "../utils/redisHelper.js";
 
 // ---------------- Helper: Common filter builder ----------------
 const buildAnomalyFilters = (query) => {
@@ -146,6 +107,10 @@ const buildAnomalyFilters = (query) => {
 
 export const getAnomaly = async (req, res) => {
   try {
+    const cacheKey = `summary:${JSON.stringify(req.query)}`;
+    const cached = await getCache(cacheKey);
+    if (cached) return res.json(cached);
+
     const anomalyWhere = buildAnomalyFilters(req.query);
 
     // ---- Step 1: Get anomaly counts per asset ----
@@ -174,12 +139,7 @@ export const getAnomaly = async (req, res) => {
     const assetResults = await Asset.findAll({
       where: { asset_id: anomalyAssetIds },
       attributes: ["asset_id", "asset_name", "asset_type"],
-      include: [
-        {
-          model: AssetType,
-          attributes: ["asset_type_name"],
-        },
-      ],
+      include: [{ model: AssetType, attributes: ["asset_type_name"] }],
       raw: true,
       nest: true,
     });
@@ -187,10 +147,7 @@ export const getAnomaly = async (req, res) => {
     // ---- Step 4: Get master asset counts ----
     const masterCounts = await MasterAsset.findAll({
       attributes: ["asset_id", [fn("COUNT", col("id")), "asset_count"]],
-      where: {
-        deleted: false,
-        asset_id: anomalyAssetIds,
-      },
+      where: { deleted: false, asset_id: anomalyAssetIds },
       group: ["asset_id"],
       raw: true,
     });
@@ -205,15 +162,9 @@ export const getAnomaly = async (req, res) => {
     assetResults.forEach((ar) => {
       const typeId = ar.asset_type;
       const typeName = ar.AssetType?.asset_type_name || "Unknown";
-
       if (!typeMap[typeId]) {
-        typeMap[typeId] = {
-          asset_type: typeId,
-          asset_type_name: typeName,
-          assets: [],
-        };
+        typeMap[typeId] = { asset_type: typeId, asset_type_name: typeName, assets: [] };
       }
-
       typeMap[typeId].assets.push({
         asset_id: ar.asset_id,
         asset_name: ar.asset_name,
@@ -225,28 +176,18 @@ export const getAnomaly = async (req, res) => {
     // ---- Step 6: Format response ----
     const response = {
       responseData: [
-        {
-          records: Object.values(typeMap),
-          total_records: totalRecords, // <-- Added total anomaly count
-        },
+        { records: Object.values(typeMap), total_records: totalRecords },
       ],
-      responseStatus: {
-        responseMessage: "Success",
-        statusCode: 200,
-        statusDescription: "Success",
-      },
+      responseStatus: { responseMessage: "Success", statusCode: 200, statusDescription: "Success" },
     };
 
+    await setCache(cacheKey, response);
     res.json(response);
   } catch (err) {
     console.error("Error in getAnomaly:", err);
     res.status(500).json({
       responseData: [],
-      responseStatus: {
-        responseMessage: err.message,
-        statusCode: 500,
-        statusDescription: "Error",
-      },
+      responseStatus: { responseMessage: err.message, statusCode: 500, statusDescription: "Error" },
     });
   }
 };
@@ -254,37 +195,22 @@ export const getAnomaly = async (req, res) => {
 
 export const getAnomalyDetails = async (req, res) => {
   try {
+    const cacheKey = `details:${JSON.stringify(req.query)}`;
+    const cached = await getCache(cacheKey);
+    if (cached) return res.json(cached);
+
     const anomalyWhere = buildAnomalyFilters(req.query);
 
     const anomalyResults = await Anomaly.findAll({
       where: anomalyWhere,
       attributes: [
-        "anomaly_id",
-        "asset_id",
-        "status",
-        "anomaly_id",
-        "category_id",
-        "chainage",
-        "lhs_rhs",
-        "remark",
-        "algorithm",
-        "video_date",
-        "frame_master",
-        "frame_test",
-        "video_url",
-        "road",
-        "size",
-        "latitude",
-        "longitude",
-        "comment",
-        "video_url",
-        "type_class",
-        "master_id",
-        "equipment_id",
-        "complete_image_name",
+        "anomaly_id","asset_id","status","category_id","chainage","lhs_rhs","remark","algorithm",
+        "video_date","frame_master","frame_test","video_url","road","size","latitude","longitude",
+        "comment","type_class","master_id","equipment_id","complete_image_name"
       ],
       raw: true,
     });
+
     const totalRecords = anomalyResults.length;
     const withFrameMaster = anomalyResults.filter(a => a.frame_master).length;
     const withoutFrameMaster = totalRecords - withFrameMaster;
@@ -297,9 +223,7 @@ export const getAnomalyDetails = async (req, res) => {
         attributes: ["asset_id", "asset_name"],
         raw: true,
       });
-      assets.forEach(a => {
-        assetMap[a.asset_id] = a.asset_name;
-      });
+      assets.forEach(a => { assetMap[a.asset_id] = a.asset_name; });
     }
 
     const enrichedResults = anomalyResults.map(a => ({
@@ -311,54 +235,33 @@ export const getAnomalyDetails = async (req, res) => {
 
     const response = {
       responseData: [
-        {
-          records: enrichedResults,
-          total_records: totalRecords,
-          with_frame_master: withFrameMaster,
-          without_frame_master: withoutFrameMaster,
-        },
+        { records: enrichedResults, total_records: totalRecords, with_frame_master: withFrameMaster, without_frame_master: withoutFrameMaster },
       ],
-      responseStatus: {
-        responseMessage: "Success",
-        statusCode: 200,
-        statusDescription: "Success",
-      },
+      responseStatus: { responseMessage: "Success", statusCode: 200, statusDescription: "Success" },
     };
 
+    await setCache(cacheKey, response);
     res.json(response);
   } catch (err) {
     console.error("Error in getAnomalyDetails:", err);
     res.status(500).json({
       responseData: [],
-      responseStatus: {
-        responseMessage: err.message,
-        statusCode: 500,
-        statusDescription: "Error",
-      },
+      responseStatus: { responseMessage: err.message, statusCode: 500, statusDescription: "Error" },
     });
   }
 };
 
 export const getAnomalyMapData = async (req, res) => {
   try {
+    const cacheKey = `map:${JSON.stringify(req.query)}`;
+    const cached = await getCache(cacheKey);
+    if (cached) return res.json(cached);
+
     const anomalyWhere = buildAnomalyFilters(req.query);
 
     const anomalies = await Anomaly.findAll({
       where: anomalyWhere,
-      attributes: [
-        "anomaly_id",
-        "latitude",
-        "longitude",
-        "asset_id",
-        "frame_master",
-        "lhs_rhs",
-        "site_id",
-        "status",
-        "chainage",
-        "frame_test",
-        "remark",
-        "lhs_rhs"
-      ],
+      attributes: ["anomaly_id","latitude","longitude","asset_id","frame_master","lhs_rhs","site_id","status","chainage","frame_test","remark"],
       raw: true,
     });
 
@@ -371,22 +274,21 @@ export const getAnomalyMapData = async (req, res) => {
     });
 
     const assetMap = {};
-    assets.forEach(a => {
-      assetMap[a.asset_id] = a.asset_name;
-    });
+    assets.forEach(a => { assetMap[a.asset_id] = a.asset_name; });
 
     const totalCount = anomalies.length;
     const pointCount = anomalies.filter(a => a.frame_master && a.frame_master !== "").length;
     const linearCount = totalCount - pointCount;
     const completedCount = anomalies.filter(a => a.status && a.status.toLowerCase() === "completed").length;
+
     const response = {
       responseData: {
         anomalies: anomalies.map((a) => {
           let lhsRhs = a.lhs_rhs;
           if (a.site_id === 38) lhsRhs = "LHS";
           else if (a.site_id === 39) lhsRhs = "RHS";
-          const direction = a.lhs_rhs === 1 ? "shoulder" : "median"
-          
+          const direction = a.lhs_rhs === 1 ? "shoulder" : "median";
+
           return {
             row_id: a.anomaly_id,
             latitude: a.latitude,
@@ -401,31 +303,18 @@ export const getAnomalyMapData = async (req, res) => {
             direction
           };
         }),
-        totals: {
-          total: totalCount,
-          point: pointCount,
-          linear: linearCount,
-          completed: completedCount
-        },
+        totals: { total: totalCount, point: pointCount, linear: linearCount, completed: completedCount },
       },
-      responseStatus: {
-        responseMessage: "Success",
-        statusCode: 200,
-        statusDescription: "Success",
-      },
+      responseStatus: { responseMessage: "Success", statusCode: 200, statusDescription: "Success" },
     };
 
+    await setCache(cacheKey, response);
     res.json(response);
-
   } catch (err) {
     console.error("Error in getAnomalyMapData:", err);
     res.status(500).json({
       responseData: {},
-      responseStatus: {
-        responseMessage: err.message,
-        statusCode: 500,
-        statusDescription: "Error",
-      },
+      responseStatus: { responseMessage: err.message, statusCode: 500, statusDescription: "Error" },
     });
   }
 };
