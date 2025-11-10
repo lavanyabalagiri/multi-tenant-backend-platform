@@ -1,6 +1,6 @@
-// routes/auth.route.js
 import express from "express";
-import User from "../models/user";
+import User from "../models/user.js"; 
+import seekrightDB from "../config/seekrightdb.js"; 
 
 const router = express.Router();
 
@@ -8,22 +8,27 @@ router.post("/login", async (req, res) => {
   try {
     const { username, password } = req.body;
 
-    if (!username || !password)
-      return res.status(400).json({ error: "Username and password are required" });
+    if (!username || !password) {
+      return res
+        .status(400)
+        .json({ error: "Username and password are required." });
+    }
 
-    // Find user by username
-    const user = await User.findOne({ where: { username, deleted: false } });
-    if (!user)
-      return res.status(401).json({ error: "Invalid username or password" });
+    const user = await User.findOne({
+      where: { username, deleted: false },
+    });
 
-    // ⚠️ Compare plain password directly
-    if (user.password_hash !== password)
-      return res.status(401).json({ error: "Invalid username or password" });
+    if (!user) {
+      return res.status(401).json({ error: "Invalid username or password." });
+    }
 
-    // Optional: update last_login
+    if (user.password_hash !== password) {
+      return res.status(401).json({ error: "Invalid username or password." });
+    }
+
     await user.update({ last_login: new Date() });
 
-    return res.json({
+    res.json({
       message: "Login successful",
       user: {
         id: user.user_id,
@@ -33,8 +38,8 @@ router.post("/login", async (req, res) => {
       },
     });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Internal server error" });
+    console.error("Login error:", error);
+    res.status(500).json({ error: "Internal server error." });
   }
 });
 

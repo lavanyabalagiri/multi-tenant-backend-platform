@@ -1,6 +1,6 @@
 // models/User.js
 import { DataTypes } from "sequelize";
-import seekrightDB from "../db/seekrightDB.js";
+import seekrightDB from "../config/seekrightdb.js";
 
 const User = seekrightDB.define(
   "User",
