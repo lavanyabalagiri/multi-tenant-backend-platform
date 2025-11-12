@@ -107,9 +107,9 @@ const buildAnomalyFilters = (query) => {
 
 export const getAnomaly = async (req, res) => {
   try {
-    // const cacheKey = `summary:${JSON.stringify(req.query)}`;
-    // const cached = await getCache(cacheKey);
-    // if (cached) return res.json(cached);
+    const cacheKey = `summary:${JSON.stringify(req.query)}`;
+    const cached = await getCache(cacheKey);
+    if (cached) return res.json(cached);
 
     const anomalyWhere = buildAnomalyFilters(req.query);
 
@@ -181,7 +181,7 @@ export const getAnomaly = async (req, res) => {
       responseStatus: { responseMessage: "Success", statusCode: 200, statusDescription: "Success" },
     };
 
-    // await setCache(cacheKey, response);
+    await setCache(cacheKey, response);
     res.json(response);
   } catch (err) {
     console.error("Error in getAnomaly:", err);
@@ -196,9 +196,9 @@ export const getAnomaly = async (req, res) => {
 export const getAnomalyDetails = async (req, res) => {
   try {
     
-    // const cacheKey = `details:${JSON.stringify(req.query)}`;
-    // const cached = await getCache(cacheKey);
-    // if (cached) return res.json(cached);
+    const cacheKey = `details:${JSON.stringify(req.query)}`;
+    const cached = await getCache(cacheKey);
+    if (cached) return res.json(cached);
 
     const anomalyWhere = buildAnomalyFilters(req.query);
 
@@ -241,7 +241,7 @@ export const getAnomalyDetails = async (req, res) => {
       responseStatus: { responseMessage: "Success", statusCode: 200, statusDescription: "Success" },
     };
 
-    // await setCache(cacheKey, response);
+    await setCache(cacheKey, response);
     res.json(response);
   } catch (err) {
     console.error("Error in getAnomalyDetails:", err);
