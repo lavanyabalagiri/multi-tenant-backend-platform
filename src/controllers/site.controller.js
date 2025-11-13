@@ -21,16 +21,20 @@ export const getSitesByUser = async (req, res) => {
       ],
     });
 
-    // format response
+    // Extract site info
     const siteList = sites.map((item) => ({
       site_id: item.Site.site_id,
       site_name: item.Site.site_name,
     }));
 
+    const distinctSites = Array.from(
+      new Map(siteList.map((obj) => [obj.site_id, obj])).values()
+    );
+
     return res.json({
       user_id,
-      site_count: siteList.length,
-      sites: siteList,
+      site_count: distinctSites.length,
+      sites: distinctSites,
     });
   } catch (error) {
     console.error("Error fetching sites:", error);
