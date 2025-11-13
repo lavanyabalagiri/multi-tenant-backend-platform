@@ -9,7 +9,6 @@ export const getSitesByUser = async (req, res) => {
       return res.status(400).json({ error: "user_id is required" });
     }
 
-    // join site_permissions + site
     const sites = await SitePermission.findAll({
       where: { user_id },
       include: [
@@ -21,14 +20,14 @@ export const getSitesByUser = async (req, res) => {
       ],
     });
 
-    // Extract site info
+    // Extract sites
     const siteList = sites.map((item) => ({
       site_id: item.Site.site_id,
       site_name: item.Site.site_name,
     }));
 
     const distinctSites = Array.from(
-      new Map(siteList.map((obj) => [obj.site_id, obj])).values()
+      new Map(siteList.map((obj) => [obj.site_name, obj])).values()
     );
 
     return res.json({
