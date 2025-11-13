@@ -20,20 +20,29 @@ export const getSitesByUser = async (req, res) => {
       ],
     });
 
-    // Extract sites
+    // Extract relevant fields
     const siteList = sites.map((item) => ({
       site_id: item.Site.site_id,
       site_name: item.Site.site_name,
     }));
 
-    const distinctSites = Array.from(
-      new Map(siteList.map((obj) => [obj.site_name, obj])).values()
-    );
+    const grouped = siteList.reduce((acc, curr) => {
+      if (!acc[curr.site_name]) {
+        acc[curr.site_name] = {
+          site_name: curr.site_name,
+          site_ids: [],
+        };
+      }
+      acc[curr.site_name].site_ids.push(curr.site_id);
+      return acc;
+    }, {});
+
+    const groupedSites = Object.values(grouped);
 
     return res.json({
       user_id,
-      site_count: distinctSites.length,
-      sites: distinctSites,
+      site_count: groupedSites.length,
+      sites: groupedSites,
     });
   } catch (error) {
     console.error("Error fetching sites:", error);
