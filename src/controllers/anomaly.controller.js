@@ -195,26 +195,36 @@ export const getAnomaly = async (req, res) => {
 
 export const getAnomalyDetails = async (req, res) => {
   try {
-    
     const cacheKey = `details:${JSON.stringify(req.query)}`;
     const cached = await getCache(cacheKey);
     if (cached) return res.json(cached);
 
     const anomalyWhere = buildAnomalyFilters(req.query);
 
-    const anomalyResults = await Anomaly.findAll({
+    const { limit, offset } = req.query;
+
+    let queryOptions = {
       where: anomalyWhere,
       attributes: [
-        "anomaly_id","asset_id","status","category_id","chainage","lhs_rhs","remark","algorithm",
-        "video_date","frame_master","frame_test","video_url","road","size","latitude","longitude",
-        "comment","type_class","master_id","equipment_id","complete_image_name"
+        "anomaly_id","asset_id","status","category_id","chainage","lhs_rhs",
+        "remark","algorithm","video_date","frame_master","frame_test",
+        "video_url","road","size","latitude","longitude","comment",
+        "type_class","master_id","equipment_id","complete_image_name"
       ],
       raw: true,
-    });
+    };
 
-    const totalRecords = anomalyResults.length;
+    if (limit && offset) {
+      queryOptions.limit = Number(limit);
+      queryOptions.offset = Number(offset);
+    }
+
+    const anomalyResults = await Anomaly.findAll(queryOptions);
+
+    const totalRecords = await Anomaly.count({ where: anomalyWhere });
+
     const withFrameMaster = anomalyResults.filter(a => a.frame_master).length;
-    const withoutFrameMaster = totalRecords - withFrameMaster;
+    const withoutFrameMaster = anomalyResults.length - withFrameMaster;
 
     const assetIds = [...new Set(anomalyResults.map(a => a.asset_id))];
     const assetMap = {};
@@ -236,9 +246,19 @@ export const getAnomalyDetails = async (req, res) => {
 
     const response = {
       responseData: [
-        { records: enrichedResults, total_records: totalRecords, with_frame_master: withFrameMaster, without_frame_master: withoutFrameMaster },
+        {
+          records: enrichedResults,
+          total_records: totalRecords, 
+          page_records: anomalyResults.length || 0,
+          with_frame_master: withFrameMaster,
+          without_frame_master: withoutFrameMaster,
+        },
       ],
-      responseStatus: { responseMessage: "Success", statusCode: 200, statusDescription: "Success" },
+      responseStatus: {
+        responseMessage: "Success",
+        statusCode: 200,
+        statusDescription: "Success",
+      },
     };
 
     await setCache(cacheKey, response);
