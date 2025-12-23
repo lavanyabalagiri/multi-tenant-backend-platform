@@ -27,10 +27,10 @@ export default  (sequelize) => {
       longitude: {
         type: DataTypes.STRING(50),
       },
-      Frame_test: {
+      frame_test: {
         type: DataTypes.STRING(255),
       },
-      Frame_master: {
+      frame_master: {
         type: DataTypes.STRING(255),
       },
       lhs_rhs: {
@@ -98,13 +98,13 @@ export default  (sequelize) => {
       closed_by: {
         type: DataTypes.STRING(255),
       },
-      AI_Verified_Image: {
+      ai_verified_image: {
         type: DataTypes.STRING(255),
       },
-      Equipment_id: {
+      equipment_id: {
         type: DataTypes.STRING(255),
       },
-      Description: {
+      description: {
         type: DataTypes.STRING(255),
       },
       anomaly_chainage_span: {

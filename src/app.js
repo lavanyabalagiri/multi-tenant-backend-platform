@@ -5,6 +5,8 @@ import masterRoute from './routes/master.route.js';
 import clearCache from './utils/clearCache.js';
 import userModule from './routes/userModule.js';
 import siteRoute from "./routes/sites.route.js";
+import dotenv from "dotenv";
+dotenv.config();
 
 const app = express();
 

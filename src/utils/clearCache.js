@@ -1,6 +1,7 @@
 import express from "express";
 import { clearCache } from "../utils/redisHelper.js";
 import { getDistinctAssetIds } from "./helper.js";
+import { authenticate } from "./authValidate.js";
 
 const router = express.Router();
 
@@ -13,6 +14,6 @@ router.delete("/clear-cache", async (req, res) => {
   }
 });
 
-router.get("/asset_id", getDistinctAssetIds);
+router.get("/asset_id", authenticate, getDistinctAssetIds);
 
 export default router;

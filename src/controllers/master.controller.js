@@ -1,5 +1,5 @@
-import {Asset, AssetType, MasterAsset } from "../models/index.js";
 import { fn, col, Op, where, cast } from "sequelize";
+import { Asset, AssetType, getClientModels } from "../models/index.js";
 
 const buildMasterFilters = (query) => {
   const {
@@ -7,12 +7,8 @@ const buildMasterFilters = (query) => {
     asset_ids,
     minChainageValue,
     maxChainageValue,
-    periodFrom,
-    periodTo,
     isShoulderMedian,
     chainageRange,
-    issueType,
-    isDayNight,
     master_id,
     category_ids,
     serviceLane,
@@ -22,74 +18,62 @@ const buildMasterFilters = (query) => {
 
   // ---- site_ids ----
   if (site_ids) {
-    whereClause.site_id = { [Op.in]: site_ids.split(",").map(Number) };
+    whereClause.site_id = {
+      [Op.in]: site_ids.split(",").map(Number),
+    };
   }
 
   // ---- asset_ids ----
   if (asset_ids) {
-    whereClause.asset_id = { [Op.in]: asset_ids.split(",").map(Number) };
+    whereClause.asset_id = {
+      [Op.in]: asset_ids.split(",").map(Number),
+    };
   }
 
   // ---- category_ids ----
   if (category_ids) {
-    whereClause.category_id = { [Op.in]: category_ids.split(",").map(Number) };
+    whereClause.category_id = {
+      [Op.in]: category_ids.split(",").map(Number),
+    };
   }
 
   // ---- min/max chainage ----
   if (minChainageValue && maxChainageValue) {
     whereClause[Op.and] = [
       where(cast(col("chainage"), "FLOAT"), {
-        [Op.between]: [Number(minChainageValue), Number(maxChainageValue)],
+        [Op.between]: [
+          Number(minChainageValue),
+          Number(maxChainageValue),
+        ],
       }),
     ];
   }
 
   // ---- chainageRange ----
   if (chainageRange) {
-    const ranges = JSON.parse(chainageRange); // e.g. [[0,100],[200,300]]
+    const ranges = JSON.parse(chainageRange); // [[0,100],[200,300]]
     whereClause[Op.or] = ranges.map(([min, max]) =>
-      where(cast(col("chainage"), "FLOAT"), { [Op.between]: [min, max] })
+      where(cast(col("chainage"), "FLOAT"), {
+        [Op.between]: [min, max],
+      })
     );
   }
 
-  // ---- Shoulder/Median ----
+  // ---- Shoulder / Median ----
   if (isShoulderMedian) {
-    const lhs_rhs_filter =
+    whereClause.lhs_rhs =
       String(isShoulderMedian).toLowerCase() === "shoulder" ? 1 : 2;
-    whereClause.lhs_rhs = lhs_rhs_filter;
   }
 
-  // ---- Issue type ----
-//   if (issueType) {
-//     whereClause.remark = { [Op.in]: issueType.split(",") };
-//   }
-
-  // ---- Day/Night ----
-//   if (isDayNight) {
-//     const day_types =
-//       String(isDayNight).toLowerCase() === "day"
-//         ? ["linear", "fixed", "lane"]
-//         : ["night", ""];
-//     whereClause.algorithm = { [Op.in]: day_types };
-//   }
-
-  // ---- Master ID ----
+  // ---- Master row id ----
   if (master_id) {
     whereClause.row_id = master_id;
   }
 
-  // ---- Period ----
-//   if (periodFrom && periodTo) {
-//     whereClause.video_date = { [Op.between]: [periodFrom, periodTo] };
-//   }
-
-  // ---- Service Lane ----
+  // ---- Service lane ----
   if (serviceLane) {
-    if (serviceLane === "SERVICE_LANE") {
-      whereClause.road = "sr";
-    } else if (serviceLane === "MCW") {
-      whereClause.road = "mcw";
-    }
+    if (serviceLane === "SERVICE_LANE") whereClause.road = "sr";
+    if (serviceLane === "MCW") whereClause.road = "mcw";
   }
 
   return whereClause;
@@ -97,8 +81,15 @@ const buildMasterFilters = (query) => {
 
 export const getMaster = async (req, res) => {
   try {
+    // 🔐 db_name from verified token
+    const { db_name } = req.user;
+
+    // ✅ Dynamic client DB model
+    const { MasterAsset } = getClientModels(db_name);
+
     const masterWhere = buildMasterFilters(req.query);
 
+    // ---- Count per asset (CLIENT DB) ----
     const masterCounts = await MasterAsset.findAll({
       attributes: ["asset_id", [fn("COUNT", col("id")), "asset_count"]],
       where: { ...masterWhere, deleted: false },
@@ -112,6 +103,18 @@ export const getMaster = async (req, res) => {
     });
 
     const assetIds = Object.keys(masterMap);
+    if (!assetIds.length) {
+      return res.json({
+        responseData: [{ records: [], total_records: 0 }],
+        responseStatus: {
+          responseMessage: "Success",
+          statusCode: 200,
+          statusDescription: "Success",
+        },
+      });
+    }
+
+    // ---- Asset info (MAIN DB) ----
     const assetResults = await Asset.findAll({
       where: { asset_id: assetIds },
       attributes: ["asset_id", "asset_name", "asset_type"],
@@ -120,6 +123,7 @@ export const getMaster = async (req, res) => {
       nest: true,
     });
 
+    // ---- Group by asset type ----
     const typeMap = {};
     assetResults.forEach((ar) => {
       const typeId = ar.asset_type;
@@ -141,18 +145,18 @@ export const getMaster = async (req, res) => {
       });
     });
 
+    // ---- Total records (CLIENT DB) ----
     const totalCountResult = await MasterAsset.findOne({
       attributes: [[fn("COUNT", col("id")), "total"]],
       where: { ...masterWhere, deleted: false },
       raw: true,
     });
-    const totalRecords = Number(totalCountResult?.total || 0);
 
     res.json({
       responseData: [
         {
           records: Object.values(typeMap),
-          total_records: totalRecords,
+          total_records: Number(totalCountResult?.total || 0),
         },
       ],
       responseStatus: {
@@ -176,6 +180,12 @@ export const getMaster = async (req, res) => {
 
 export const getMasterDetails = async (req, res) => {
   try {
+    // 🔐 db_name from verified token
+    const { db_name } = req.user;
+
+    // ✅ Dynamic client DB
+    const { MasterAsset } = getClientModels(db_name);
+
     const masterWhere = buildMasterFilters(req.query);
 
     const masterResults = await MasterAsset.findAll({
@@ -219,3 +229,4 @@ export const getMasterDetails = async (req, res) => {
     });
   }
 };
+
