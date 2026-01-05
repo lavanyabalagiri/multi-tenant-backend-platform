@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import express from "express";
 import User from "../models/user.js";
+import { logout } from "../controllers/user.controller.js";
 
 const router = express.Router();
 
@@ -63,5 +64,7 @@ router.post("/login", async (req, res) => {
     });
   }
 });
+
+router.post("/logout",logout)
 
 export default router;

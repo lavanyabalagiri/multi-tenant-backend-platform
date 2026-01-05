@@ -1,47 +1,30 @@
-// // routes/auth.route.js
-// import express from "express";
-// import bcrypt from "bcrypt";
-// import User from "../models/User.js";
+import jwt from "jsonwebtoken";
+import { RevokedToken } from "../models/index.js";
 
-// const router = express.Router();
+export const logout = async (req, res) => {
+  try {
+    const { accessToken } = req.body;
 
-// router.post("/login", async (req, res) => {
-//   try {
-//     const { username, password } = req.body;
+    if (!accessToken) {
+      return res.status(400).json({ message: "Access token required" });
+    }
 
-//     if (!username || !password)
-//       return res.status(400).json({ error: "Username and password are required" });
+    const decoded = jwt.verify(
+      accessToken,
+      process.env.JWT_SECRET,
+      { ignoreExpiration: true }
+    );
 
-//     // Find user by username
-//     const user = await User.findOne({ where: { username, deleted: false } });
-//     if (!user)
-//       return res.status(401).json({ error: "Invalid username or password" });
+    await RevokedToken.create({
+      token: accessToken,
+      user_id: decoded.user_id,
+      expires_at: new Date(decoded.exp * 1000)
+    });
 
-//     // Compare entered password with stored hash
-//     const validPassword = await bcrypt.compare(password, user.password_hash);
-//     if (!validPassword)
-//       return res.status(401).json({ error: "Invalid username or password" });
+    return res.json({ message: "Logged out successfully" });
 
-//     // Optional: update last_login
-//     await user.update({ last_login: new Date() });
-
-//     // Optional: generate JWT token
-//     // const token = jwt.sign({ id: user.user_id }, "SECRET_KEY", { expiresIn: "1h" });
-
-//     return res.json({
-//       message: "Login successful",
-//       user: {
-//         id: user.user_id,
-//         username: user.username,
-//         name: user.name,
-//         email: user.email,
-//       },
-//       // token, // if you add JWT later
-//     });
-//   } catch (error) {
-//     console.error(error);
-//     res.status(500).json({ error: "Internal server error" });
-//   }
-// });
-
-// export default router;
+  } catch (error) {
+    console.error("Logout error:", error);
+    return res.status(500).json({ message: "Logout failed" });
+  }
+};
