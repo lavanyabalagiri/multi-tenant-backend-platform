@@ -1,8 +1,14 @@
-import { Sequelize } from "sequelize";
+const { Sequelize } = require("sequelize");
 
-const seekrightDB = new Sequelize("seekright", "postgres", "seekright@123", {
-  host: "192.168.2.191",
-  dialect: "postgres",
-});
+const mainDB = new Sequelize(
+  process.env.DB_NAME,
+  process.env.DB_USER,
+  process.env.DB_PASSWORD,
+  {
+    host: process.env.DB_HOST,
+    port: process.env.DB_PORT,
+    dialect: "postgres",
+  }
+);
 
-export default seekrightDB;
+module.exports = mainDB;

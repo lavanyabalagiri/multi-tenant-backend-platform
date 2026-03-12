@@ -1,5 +1,5 @@
 // import { getClientDb } from '../db/clientDb.js';
-// import { mainDb } from '../config/seekrightdb.js';
+// import { mainDb } from '../config/mainDB.js';
 
 // export const addAudit = async (req, res) => {
 //   const { site_id, auditData } = req.body;

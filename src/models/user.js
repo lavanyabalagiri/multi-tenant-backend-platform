@@ -1,8 +1,8 @@
 // models/User.js
 import { DataTypes } from "sequelize";
-import seekrightDB from "../config/seekrightdb.js";
+import mainDb from "../config/mainDb.js";
 
-const User = seekrightDB.define(
+const User = mainDb.define(
   "User",
   {
     user_id: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },

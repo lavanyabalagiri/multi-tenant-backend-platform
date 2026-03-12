@@ -1,8 +1,8 @@
 import { DataTypes } from "sequelize";
-import seekrightDB from "../config/seekrightdb.js";
+import mainDB from "../config/mainDB.js";
 import Site from "./sites.js";
 
-const SitePermission = seekrightDB.define(
+const SitePermission = mainDB.define(
   "SitePermission",
   {
     id: {

@@ -1,7 +1,7 @@
 import { DataTypes } from "sequelize";
-import seekrightDB from "../config/seekrightdb.js";
+import mainDb from "../config/mainDb.js";
 
-const Site = seekrightDB.define(
+const Site = mainDb.define(
   "Site",
   {
     site_id: {

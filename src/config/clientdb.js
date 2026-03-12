@@ -11,16 +11,22 @@ export const getClientDB = (dbName) => {
     return clientDbPool[dbName];
   }
 
-  const sequelize = new Sequelize(dbName, "postgres", "seekright@123", {
-    host: "192.168.2.191",
-    dialect: "postgres",
-    logging: false,
-    pool: {
-      max: 5,
-      min: 0,
-      idle: 10000,
-    },
-  });
+  const sequelize = new Sequelize(
+    dbName,
+    process.env.DB_USER,
+    process.env.DB_PASSWORD,
+    {
+      host: process.env.DB_HOST,
+      port: process.env.DB_PORT,
+      dialect: "postgres",
+      logging: false,
+      pool: {
+        max: 5,
+        min: 0,
+        idle: 10000,
+      },
+    }
+  );
 
   clientDbPool[dbName] = sequelize;
   return sequelize;
